@@ -45,10 +45,32 @@ python3 log_triage.py sample_production_logs.txt --strict-llm
 
 If `brew services start ollama` is unavailable, use `ollama serve` instead and leave that terminal open.
 
+## Return All HDFS Warnings/Errors
+
+The original challenge asks for one precise incident JSON object. If you want every HDFS warning/error/fatal event instead, use bulk mode:
+
+```bash
+python3 log_triage.py sample_production_logs.txt --all-events -o all_triage_events.json
+```
+
+To include the original line number and raw log line for each event:
+
+```bash
+python3 log_triage.py sample_production_logs.txt --all-events --include-source -o all_triage_events.json
+```
+
 For dry-run development on a machine without Ollama:
 
 ```bash
 python3 log_triage.py sample_production_logs.txt --no-llm
+```
+
+## Test
+
+Run the included standard-library tests:
+
+```bash
+python3 -m unittest discover -s tests
 ```
 
 ## Pipeline

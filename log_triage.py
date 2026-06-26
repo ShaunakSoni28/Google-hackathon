@@ -36,6 +36,7 @@ REQUIRED_KEYS = (
 )
 
 SEVERITIES = ("INFO", "WARNING", "ERROR", "CRITICAL", "FATAL", "UNKNOWN")
+REPORTABLE_SEVERITIES = ("WARNING", "ERROR", "CRITICAL", "FATAL")
 
 JSON_SCHEMA = {
     "type": "object",
@@ -538,6 +539,36 @@ def heuristic_event(candidates: list[Candidate]) -> dict[str, str]:
     }
 
 
+def hdfs_warning_error_events(
+    text: str,
+    *,
+    include_source: bool = False,
+) -> list[dict[str, str | int]]:
+    events: list[dict[str, str | int]] = []
+    for line_number, line in enumerate(text.splitlines(), start=1):
+        match = HDFS_LINE.match(line)
+        if not match:
+            continue
+
+        severity = normalize_severity(match.group("severity"))
+        if severity not in REPORTABLE_SEVERITIES:
+            continue
+
+        event: dict[str, str | int] = validate_event(
+            {
+                "service_name": match.group("service"),
+                "timestamp": parse_timestamp(line),
+                "error_severity": severity,
+                "suggested_remediation": fallback_remediation(line),
+            }
+        )
+        if include_source:
+            event["source_line_number"] = line_number
+            event["raw_log_line"] = line
+        events.append(event)
+    return events
+
+
 def read_input(path_arg: str | None) -> str:
     if not path_arg or path_arg == "-":
         return sys.stdin.read()
@@ -578,12 +609,29 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="Skip Gemma and exercise only the deterministic fallback/JSON validation path.",
     )
+    parser.add_argument(
+        "--all-events",
+        action="store_true",
+        help="Return a JSON array of every HDFS WARNING/ERROR/CRITICAL/FATAL line.",
+    )
+    parser.add_argument(
+        "--include-source",
+        action="store_true",
+        help="With --all-events, include source_line_number and raw_log_line for each event.",
+    )
     return parser.parse_args()
 
 
 def main() -> int:
     args = parse_args()
     log_text = read_input(args.input)
+
+    if args.all_events:
+        events = hdfs_warning_error_events(log_text, include_source=args.include_source)
+        json_string = json.dumps(events, ensure_ascii=False, separators=(",", ":"))
+        write_output(json_string, args.output)
+        return 0
+
     candidates = collect_candidates(log_text, max_candidates=args.max_candidates)
 
     event: dict[str, str] | None = None
