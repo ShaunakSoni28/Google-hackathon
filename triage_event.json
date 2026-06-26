@@ -1,0 +1,1 @@
+{"service_name":"dfs.DataNode$DataXceiver","timestamp":"2008-11-09T21:40:43","error_severity":"WARNING","suggested_remediation":"Investigate the exception and restart affected nodes."}
